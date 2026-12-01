@@ -1,4 +1,5 @@
 import logging
+from unittest.mock import patch
 
 import numpy as np
 import pandas as pd
@@ -10,7 +11,7 @@ import pegasus as pg
 
 
 @pytest.mark.parametrize("channel_attr", ["Channel", "missing", None])
-def test_infer_doublets_improved_ignores_channel_attr(channel_attr, tmp_path, caplog, monkeypatch):
+def test_infer_doublets_improved_ignores_channel_attr(channel_attr, tmp_path):
     rng = np.random.default_rng(42)
     channels = pd.Categorical(["a", "b"] * 80)
     profiles = rng.gamma(2, 1, size=(5, 40))
@@ -26,20 +27,20 @@ def test_infer_doublets_improved_ignores_channel_attr(channel_attr, tmp_path, ca
     pg.log_norm(data)
     pg.pca(data, n_components=20, n_jobs=1)
 
-    monkeypatch.setattr(logging.getLogger("pegasus"), "propagate", True)
-    with caplog.at_level(logging.WARNING, logger="pegasus.tools.doublet_detection"):
+    logger = logging.getLogger("pegasus.tools.doublet_detection")
+    with patch.object(logger, "warning", wraps=logger.warning) as warn:
         pg.infer_doublets(
             data, method="improved", channel_attr=channel_attr, n_jobs=1,
             min_cell=100, plot_hist=str(tmp_path / "sample"), manual_correction="0.003",
         )
 
-    warnings = [message for message in caplog.messages if message.startswith("Ignoring channel_attr")]
     if channel_attr is None:
-        assert not warnings
+        warn.assert_not_called()
     else:
-        assert len(warnings) == 1
-        assert f"channel_attr={channel_attr!r}" in warnings[0]
-        assert "one sample" in warnings[0]
+        warn.assert_called_once()
+        message = warn.call_args.args[0]
+        assert f"Ignoring channel_attr={channel_attr!r}" in message
+        assert "one sample" in message
 
     scores = data.obs["doublet_score"]
     assert np.isfinite(scores).all() and (scores > 0).all()
