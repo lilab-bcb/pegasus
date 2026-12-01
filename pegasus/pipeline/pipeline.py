@@ -270,9 +270,6 @@ def analyze_one_modality(unidata: UnimodalData, output_name: str, is_raw: bool, 
         )
 
     if kwargs["infer_doublets"]:
-        channel_attr = "Channel"
-        if (channel_attr not in unidata.obs) or (unidata.obs["Channel"].cat.categories.size == 1):
-            channel_attr = None
         clust_attr = kwargs["dbl_cluster_attr"]
         if (clust_attr is None) or (clust_attr not in unidata.obs):
             clust_attr = None
@@ -281,12 +278,10 @@ def analyze_one_modality(unidata: UnimodalData, output_name: str, is_raw: bool, 
                     clust_attr = value
                     break
 
-        if channel_attr is not None:
-            logger.info(f"For doublet inference, channel_attr={channel_attr}.")
         if clust_attr is not None:
             logger.info(f"For doublet inference, clust_attr={clust_attr}.")
 
-        tools.infer_doublets(unidata, channel_attr = channel_attr, clust_attr = clust_attr, expected_doublet_rate = kwargs["expected_doublet_rate"], n_jobs = kwargs["n_jobs"], random_state = kwargs["random_state"], plot_hist = output_name)
+        tools.infer_doublets(unidata, clust_attr = clust_attr, expected_doublet_rate = kwargs["expected_doublet_rate"], n_jobs = kwargs["n_jobs"], random_state = kwargs["random_state"], plot_hist = output_name)
 
         dbl_clusts = None
         if clust_attr is not None:

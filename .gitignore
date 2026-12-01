@@ -15,6 +15,7 @@ notebooks/*.gmt
 notebooks/*.xlsx
 
 tests/*
+!tests/test_doublet_detection.py
 
 # Byte-compiled / optimized / DLL files
 __pycache__/

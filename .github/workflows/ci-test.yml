@@ -42,7 +42,7 @@ jobs:
     - name: Pipeline test
       run: |
         bash tests/run_pipeline.sh
-        pytest tests/test_pipeline.py
+        pytest tests/test_pipeline.py tests/test_doublet_detection.py
     - name: One sample input test
       run: |
         bash tests/run_one_sample.sh
