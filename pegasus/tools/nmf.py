@@ -53,9 +53,25 @@ def _select_and_scale_features(
         X /= np.linalg.norm(X, axis=0)
         return X
 
-    cumsums = pd.concat([pd.Series({'__start': 0}), data.obs[batch].values.value_counts()]).cumsum().values
+    # Split in row order: categorical order need not match the cell order.
+    batch_codes, batch_labels = pd.factorize(data.obs[batch], sort=False)
+    if np.any(batch_codes < 0):
+        raise ValueError(f"Batch column {batch!r} contains missing labels.")
+    boundaries = np.flatnonzero(batch_codes[1:] != batch_codes[:-1]) + 1
+    cumsums = np.concatenate(([0], boundaries, [X.shape[0]]))
+    if cumsums.size - 1 != len(batch_labels):
+        raise ValueError(f"Cells in each batch of {batch!r} must be adjacent to each other.")
     Xs = []
     for i in range(cumsums.size - 1):
+        # Check if current batch's cells actually contain multiple batch labels
+        start, end = cumsums[i], cumsums[i + 1]
+        labels = data.obs[batch].iloc[start:end]
+        assert labels.nunique(dropna=False) == 1, (
+            f"Batch slice [{start}:{end}] contains "
+            f"{labels.nunique(dropna=False)} distinct batch labels:"
+            f"{labels.unique().tolist()}"
+        )
+
         X_i = X[cumsums[i]:cumsums[i+1]]
         scale = np.linalg.norm(X_i, axis=0)
         scale[scale == 0.0] = 1.0
@@ -346,7 +362,7 @@ def find_nmf_programs(
                 fp_precision=fp_precision,
                 online_chunk_size=online_chunk_size,
             )
-            
+
             if err_best > err:
                 err_best = err
                 H_best = H
@@ -451,6 +467,7 @@ def integrative_nmf(
     tol: float = 1e-4,
     use_gpu: bool = False,
     lam: float = 5.0,
+    eta: float = 0.0,
     fp_precision: str = "float",
     online_chunk_size: int = 5000,
     n_jobs: int = -1,
@@ -498,6 +515,9 @@ def integrative_nmf(
 
     lam: ``float``, optional, default: ``5.0``
         The coefficient for regularization terms. If ``0``, then no regularization will be performed.
+
+    eta: ``float``, optional, default: ``0.0``
+        The L1 coefficient for H_ks. If ``0``, no L1 regularization.
 
     fp_precision: ``str``, optional, default: ``float``
         The numeric precision on the results. Choose from ``float`` and ``double``.
@@ -564,6 +584,7 @@ def integrative_nmf(
         random_state=random_state,
         use_gpu=use_gpu,
         lam=lam,
+        eta=eta,
         fp_precision=fp_precision,
         online_chunk_size=online_chunk_size,
     )
