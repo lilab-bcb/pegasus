@@ -734,6 +734,7 @@ def calc_dendrogram(
     genes: Optional[List[str]] = None,
     on_average: bool = True,
     linkage_method: str = "ward",
+    corr_method: str = "pearson",
     res_key: str = "dendrogram",
 ) -> None:
     """
@@ -760,6 +761,8 @@ def calc_dendrogram(
     linkage_method: ``str``, optional, default: ``ward``
         Which linkage criterion to use, used by hierarchical clustering. Available options: ``ward`` (default), ``single``, ``complete``, ``average``, ``weighted``, ``centroid``, ``median``.
         See `scipy linkage documentation`_ for details.
+    corr_method: ``str``, optional, default: ``pearson``
+        Which correlation method to use as the basis to calculate CSI matrix. Available options: ``pearson``, ``spearman``.
     res_key: ``str``, optional, default: ``dendrogram``
         Key name in ``data.uns`` field to store the calculated dendrogram information, which will be used by ``plot_dendrogram`` function for plotting.
 
@@ -806,13 +809,18 @@ def calc_dendrogram(
     if not isinstance(embed_df.index.dtype, pd.CategoricalDtype):
         embed_df.index = embed_df.index.astype("category")
 
-    # Calculate Pearson's correlation between cluster labels
-    corr_df = pd.DataFrame(np.corrcoef(embed_df, rowvar=True), columns=embed_df.index, index=embed_df.index)  # Faster than pandas corr
+    # Calculate Correlation matrix between cluster labels as the basis
+    if corr_method not in ["pearson", "spearman"]:
+        raise ValueError(f"Unknown correlation method '{corr_method}'. Choose from 'pearson' or 'spearman'.")
+    values = embed_df.values
+    if corr_method == "spearman":
+        from scipy.stats import rankdata
+        values = rankdata(values, axis=1)
+    corr_df = pd.DataFrame(np.corrcoef(values, rowvar=True), columns=embed_df.index, index=embed_df.index)  # Faster than pandas corr
     corr_mat = corr_df.values
 
-    from pegasus.tools.utils import calc_csi_matrix
-
     # Calculate CSI matrix
+    from pegasus.tools.utils import calc_csi_matrix
     csi_mat = calc_csi_matrix(corr_mat)
     csi_df = pd.DataFrame(csi_mat, columns=corr_df.index, index=corr_df.index)
 
