@@ -630,11 +630,11 @@ def infer_doublets(
     data: ``pegasusio.MultimodalData``
         Annotated data matrix with rows for cells and columns for genes.
 
-    method: ``str``, optional, default: ``scrublet``
+    method: ``str``, optional, default: ``improved``
         Choose between ``scrublet`` and ``improved``.
 
     channel_attr: ``str``, optional, default: None
-        Attribute indicating sample channels. If set, calculate scrublet-like doublet scores per channel.
+        Attribute indicating sample channels for ``method="scrublet"``. The improved method treats the whole dataset as one sample and warns if this attribute is supplied.
 
     clust_attr: ``str``, optional, default: None
         Attribute indicating cluster labels. If set, estimate proportion of doublets in each cluster and statistical significance.
@@ -664,10 +664,11 @@ def infer_doublets(
         Random seed for reproducing results.
 
     plot_hist: ``str``, optional, default: ``sample``
-        If not None, plot diagnostic histograms using ``plot_hist`` as the prefix. If `channel_attr` is None, ``plot_hist.dbl.png`` is generated; Otherwise, ``plot_hist.channel_name.dbl.png`` files are generated. Each figure consists of 4 panels showing histograms of doublet scores for observed cells (panel 1, density in log scale), simulated doublets (panel 2, density in log scale), KDE plot (panel 3) and signed curvature plot (panel 4) of log doublet scores for simulated doublets. Each plot contains two dashed lines. The red dashed line represents the theoretical cutoff (calucalted based on number of cells and 10x doublet table) and the black dashed line represents the cutof inferred from the data.
+        If set, use ``plot_hist`` as the prefix for diagnostic histograms. Whole-dataset inference writes ``plot_hist.dbl.png``. Scrublet grouped by channel writes ``plot_hist.channel_name.dbl.png`` for each eligible channel.
+        Each figure shows histograms of doublet scores for observed cells and simulated doublets, the KDE of simulated doublet scores, and its signed curvature. The dashed lines mark the doublet score cutoffs.
 
     manual_correction: ``str``, optional, default: ``None``
-        Use human guide to correct doublet threshold for certain channels. This is string representing a comma-separately list. Each item in the list represent one sample and the sample name and correction guide are separated using ':'. The correction guides supported are 'peak', 'expected' and threshold. 'peak' means cutting at the center of the peak; 'expected' means cutting at the expected doublet rate; threshold is the user-specified doublet threshold; if the guide is neither 'peak' nor 'expected', pegasus will try to convert the string into float and use it as doublet threshold. If only one sample available, no need to specify sample name.
+        Use a single correction guide for whole-dataset inference. For Scrublet grouped by channel, use a comma-separated list of ``channel:guide`` entries. Use ``peak`` to cut at the center of the peak, ``expected`` to cut at the expected doublet rate, or a numeric threshold.
 
     Returns
     -------
@@ -680,9 +681,13 @@ def infer_doublets(
 
     Examples
     --------
-    >>> pg.infer_doublets(data, channel_attr = 'Channel', clust_attr = 'Annotation')
+    >>> pg.infer_doublets(data, clust_attr = 'Annotation')
     """
     assert data.get_modality() == "rna"
+
+    if method == "improved" and channel_attr is not None:
+        logger.warning(f"Ignoring channel_attr={channel_attr!r} for method='improved'. Treating the whole dataset as one sample.")
+        channel_attr = None
 
     if raw_mat_key is None:
         raw_mat_key = 'counts'

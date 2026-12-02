@@ -1,7 +1,7 @@
 Installation
 ------------
 
-Pegasus works with Python 3.7, 3.8 and 3.9.
+Pegasus supports Python 3.11 through 3.15.
 
 Linux
 ^^^^^
@@ -25,9 +25,12 @@ To use the Force-directed-layout (FLE) embedding feature, you'll need Java. You 
 Ubuntu/Debian install via PyPI
 +++++++++++++++++++++++++++++++++
 
-First, install Python 3, *pip* tool for Python 3 and *Cython* package::
+First, install a supported Python version with *pip*. If your distribution's default Python is in the supported range, install it with::
 
 	sudo apt install python3 python3-pip
+
+Use the supported interpreter as ``python3`` in the commands below. Upgrade *pip* and install *Cython*::
+
 	python3 -m pip install --upgrade pip
 	python3 -m pip install cython
 
@@ -51,7 +54,7 @@ Alternatively, you can install Pegasus with some of the additional optional depe
 
 .. note::
 
-	If installing from Python 3.9, to install ``louvain``, you'll need to install the following packages system-wide first in order to locally compile it::
+	If pip builds ``louvain`` from source, install these packages first::
 
 		sudo apt install flex bison libtool
 
@@ -107,62 +110,62 @@ or other OpenJDK version chosen from the searching result of command::
 Fedora install via PyPI
 +++++++++++++++++++++++++
 
-We'll use Python 3.8 in this tutorial.
+We'll use Python 3.11 in this tutorial.
 
 First, install Python 3 and *pip* tool for Python 3::
 
-	sudo dnf install python3.8
-	python3.8 -m ensurepip --user
-	python3.8 -m pip install --upgrade pip
+	sudo dnf install python3.11
+	python3.11 -m ensurepip --user
+	python3.11 -m pip install --upgrade pip
 
 Now install Pegasus with the required dependencies via *pip*::
 
-	python3.8 -m pip install pegasuspy
+	python3.11 -m pip install pegasuspy
 
 or install Pegasus with all dependencies::
 
-	python3.8 -m pip install pegasuspy[all]
+	python3.11 -m pip install pegasuspy[all]
 
 Alternatively, you can install Pegasus with some of the additional optional dependencies as below:
 
 - **torch**: This includes ``harmony-pytorch`` for data integration and ``nmf-torch`` for NMF and iNMF data integration, both of which uses PyTorch::
 
-	python3.8 -m pip install pegasuspy[torch]
+	python3.11 -m pip install pegasuspy[torch]
 
 - **louvain**: This includes ``louvain`` package, which provides Louvain clustering algorithm, besides the default Leiden algorithm in Pegasus::
 
-	python3.8 -m pip install pegasuspy[louvain]
+	python3.11 -m pip install pegasuspy[louvain]
 
 .. note::
 
-	If installing from Python 3.9, to install ``louvain``, you'll need to install the following packages system-wide first in order to locally compile it::
+	If pip builds ``louvain`` from source, install these packages first::
 
 		sudo dnf install flex bison libtool
 
 - **tsne**: This package is to calculate t-SNE plots using a fast algorithm FIt-SNE::
 
 	sudo apt install libfftw3-dev
-	python3.8 -m pip install pegasuspy[tsne]
+	python3.11 -m pip install pegasuspy[tsne]
 
 - **forceatlas**: This includes ``forceatlas2-python`` package, a multi-thread Force Atlas 2 implementation for trajectory analysis::
 
-	python3.8 -m pip install pegasuspy[forceatlas]
+	python3.11 -m pip install pegasuspy[forceatlas]
 
 - **scanorama**: This includes ``scanorama`` package, a widely-used method for batch correction::
 
-	python3.8 -m pip install pegasuspy[scanorama]
+	python3.11 -m pip install pegasuspy[scanorama]
 
 - **mkl**: This includes ``mkl`` package, which improve math routines for science and engineering applications. Notice that *mkl* not included in **pegasuspy[all]** above::
 
-	python3.8 -m pip install pegasuspy[mkl]
+	python3.11 -m pip install pegasuspy[mkl]
 
 - **rpy2**: This includes ``rpy2`` package, which is used by Pegasus wrapper on R functions, such as ``fgsea`` and ``DESeq2``::
 
-	python3.8 -m pip install pegasuspy[rpy2]
+	python3.11 -m pip install pegasuspy[rpy2]
 
 - **scvi**: This includes ``scvi-tools`` package for data integration::
 
-	python3.8 -m pip install pegasuspy[scvi]
+	python3.11 -m pip install pegasuspy[scvi]
 
 
 .. _Ubuntu/Debian install via PyPI: ./installation.html#ubuntu-debian-install-via-pypi
@@ -195,9 +198,8 @@ To use the Force-directed-layout (FLE) embedding feature, you'll need Java. You 
 macOS install via PyPI
 #######################
 
-1. You need to install Python and *pip* tool first::
+1. Install a supported Python version with *pip* and make sure ``python3`` runs that interpreter. Then upgrade *pip*::
 
-	brew install python3
 	python3 -m pip install --upgrade pip
 
 2. Now install Pegasus with required dependencies via *pip*::
@@ -264,9 +266,9 @@ where ``/home/foo`` should be replaced by the directory to which you want to ins
 
 2. Create a conda environment for pegasus. This tutorial uses ``pegasus`` as the environment name, but you are free to choose your own::
 
-	conda create -n pegasus -y python=3.8
+	conda create -n pegasus -y python=3.11
 
-Also notice that Python ``3.8`` is used in this tutorial. To choose a different version of Python, simply change the version number in the command above.
+To use another supported Python version, change the version number in the command above.
 
 3. Enter ``pegasus`` environment by activating::
 
