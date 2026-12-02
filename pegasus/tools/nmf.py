@@ -53,9 +53,7 @@ def _select_and_scale_features(
         X /= np.linalg.norm(X, axis=0)
         return X
 
-    #cumsums = pd.concat([pd.Series({'__start': 0}), data.obs[batch].values.value_counts()]).cumsum().values
     # Split in row order: categorical order need not match the cell order.
-    print(f"\tCorrect approach.")
     batch_codes, batch_labels = pd.factorize(data.obs[batch], sort=False)
     if np.any(batch_codes < 0):
         raise ValueError(f"Batch column {batch!r} contains missing labels.")
