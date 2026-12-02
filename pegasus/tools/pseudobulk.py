@@ -1,6 +1,7 @@
 import numpy as np
 import pandas as pd
 import logging
+from scipy.sparse import csr_matrix, issparse
 logger = logging.getLogger(__name__)
 
 from pegasusio import MultimodalData, UnimodalData, timer
@@ -18,14 +19,13 @@ def set_bulk_value(col):
         return col.value_counts().idxmax()
 
 
-def get_pseudobulk_count(X, df, attr, bulk_list):
-    M = []
-    for bulk in bulk_list:
-        df_bulk = df.loc[df[attr] == bulk]
-        bulk_vec = np.sum(X[df_bulk.index, :], axis=0).A1
-        M.append(bulk_vec)
-
-    return np.array(M, dtype=np.int32)
+def get_pseudobulk_count(X, group_codes, n_bulks):
+    cells = np.flatnonzero(group_codes >= 0)    # cells without a group (code -1) are skipped
+    indicator = csr_matrix(
+        (np.ones(cells.size), (group_codes[cells], cells)),
+        shape=(n_bulks, X.shape[0]),
+    )
+    return (indicator @ X).astype(np.int32)
 
 
 @timer(logger=logger)
@@ -65,7 +65,7 @@ def pseudobulk(
     A MultimodalData object ``mdata`` containing pseudo-bulk information:
         * It has the following count matrices:
 
-          * ``X``: The pseudo-bulk count matrix over all cells.
+          * ``X``: The pseudo-bulk count matrix over all cells in sparse matrix format.
           * If ``condition`` is set, add additional pseudo-bulk count matrices of cells restricted to each condition, respectively
         * ``mdata.obs``: It contains pseudo-bulk attributes aggregated from the corresponding single-cell attributes.
         * ``mdata.var``: Gene names and Ensembl IDs are maintained.
@@ -96,14 +96,14 @@ def pseudobulk(
         else data.obs[groupby].astype("category")
     )
     bulk_list = sample_vec.cat.categories
+    group_codes = sample_vec.cat.codes.values
+    n_bulks = len(bulk_list)
 
     df_barcode = data.obs.reset_index()
 
-    mat_dict = {"counts": get_pseudobulk_count(X, df_barcode, groupby, bulk_list)}
+    mat_dict = {"counts": get_pseudobulk_count(X, group_codes, n_bulks)}
 
     # Generate pseudo-bulk attributes if specified
-    bulk_attr_list = []
-
     if attrs is not None:
         if isinstance(attrs, str):
             attrs = [attrs]
@@ -113,16 +113,17 @@ def pseudobulk(
                 logger.error(f"Cell attribute key '{attr}' must exist in data.obs!")
                 sys.exit(-1)
 
-    for bulk in bulk_list:
-        df_bulk = df_barcode.loc[df_barcode[groupby] == bulk]
-        if attrs is not None:
-            bulk_attr = df_bulk[attrs].apply(set_bulk_value, axis=0)
-            bulk_attr["barcodekey"] = bulk
-        else:
-            bulk_attr = pd.Series({"barcodekey": bulk})
-        bulk_attr_list.append(bulk_attr)
+        df_pseudobulk = (
+            df_barcode.groupby(groupby, sort=False, observed=True)[attrs]
+            .agg(set_bulk_value)
+            .reindex(bulk_list)
+            .rename_axis("barcodekey")
+            .reset_index()
+        )
+    else:
+        df_pseudobulk = pd.DataFrame({"barcodekey": bulk_list})
 
-    df_pseudobulk = pd.DataFrame(bulk_attr_list)
+    # Remove unused levels in categorical columns
     for col in df_pseudobulk.columns:
         if col == 'barcodekey':
             continue
@@ -136,6 +137,7 @@ def pseudobulk(
     if "featureid" in data.var.columns:
         df_feature["featureid"] = data.var["featureid"]
 
+    # Generate pseudobulk matrices for each condition if specified
     if condition is not None:
         if condition not in data.obs.columns:
             import sys
@@ -144,8 +146,9 @@ def pseudobulk(
 
         cluster_list = data.obs[condition].astype("category").cat.categories
         for cls in cluster_list:
+            mask = (df_barcode[condition] == cls).values
             mat_dict[f"{condition}_{cls}.X"] = get_pseudobulk_count(
-                X, df_barcode.loc[df_barcode[condition] == cls], groupby, bulk_list
+                X[mask], group_codes[mask], n_bulks
             )
 
     udata = UnimodalData(
@@ -261,7 +264,10 @@ def _run_pydeseq2(
                 logger.error(f"The design factor {factor} does not exist in data.obs!")
                 sys.exit(-1)
 
-    counts_df = pd.DataFrame(pseudobulk.get_matrix(mat_key), index=pseudobulk.obs_names, columns=pseudobulk.var_names)
+    X = pseudobulk.get_matrix(mat_key)
+    if issparse(X):
+        X = X.toarray()
+    counts_df = pd.DataFrame(X, index=pseudobulk.obs_names, columns=pseudobulk.var_names)
     metadata = pseudobulk.obs
 
     n_cpus = eff_n_jobs(n_jobs)
@@ -334,7 +340,10 @@ def _run_rdeseq2(
     to_dataframe = ro.r('function(x) data.frame(x)')
 
     with localconverter(ro.default_converter + numpy2ri.converter + pandas2ri.converter):
-        dds = deseq2.DESeqDataSetFromMatrix(countData = pseudobulk.get_matrix(mat_key).T, colData = pseudobulk.obs, design = Formula(design))
+        X = pseudobulk.get_matrix(mat_key)
+        if issparse(X):
+            X = X.toarray()
+        dds = deseq2.DESeqDataSetFromMatrix(countData = X.T, colData = pseudobulk.obs, design = Formula(design))
 
     dds = deseq2.DESeq(dds)
 
